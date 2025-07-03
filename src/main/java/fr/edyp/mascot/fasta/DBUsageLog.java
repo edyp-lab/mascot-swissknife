@@ -128,8 +128,8 @@ public class DBUsageLog {
           writer.write(values);
         } else {
           if (info.found) {
-            String values = all ? ("DB Fasta\t" + name + "\tLast search done on:\t" + info.lastUsage + "\tactive ?\t" + info.status) :
-                    ("DB Fasta\t" + name + "\tLast search done on:\t" + info.lastUsage + "\tactive ?\t" + info.status+"\tall dates:\t"+info.allDateAsString());
+            String values = all ? ("DB Fasta\t" + name + "\tLast search done on:\t" + info.lastUsage + "\tactive ?\t" + info.status+"\tall dates:\t"+info.allDateAsString())
+                    : ("DB Fasta\t" + name + "\tLast search done on:\t" + info.lastUsage + "\tactive ?\t" + info.status);
 
             logger.info(values);
           } else
@@ -279,8 +279,13 @@ public class DBUsageLog {
 
     public String allDateAsString(){
       StringBuilder sb = new StringBuilder();
-      for(LocalDate d : allUsages){
+      int nbMax = Math.min(allUsages.size(), 10);
+      List<LocalDate> sDate = allUsages.stream().sorted().toList();
+      int done =0;
+      while (done < nbMax) {
+        LocalDate d = sDate.get(done);
         sb.append(d).append(";;");
+        done++;
       }
       return sb.toString();
     }
