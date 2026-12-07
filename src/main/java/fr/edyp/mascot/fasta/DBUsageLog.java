@@ -1,11 +1,15 @@
 package fr.edyp.mascot.fasta;
 
+import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.*;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -290,5 +294,155 @@ public class DBUsageLog {
       return sb.toString();
     }
 
+  }
+
+  public static String createSearchesLogEntry(File datFile) throws IOException {
+    return createSearchesLogEntry(datFile, null, null, null);
+  }
+
+  public static String createSearchesLogEntry(File datFile, String processId, String ipAddress, String status) throws IOException {
+    Map<String, String> params = new LinkedHashMap<>();
+    Map<String, String> header = new LinkedHashMap<>();
+
+    try (BufferedReader reader = new BufferedReader(new FileReader(datFile))) {
+      String line;
+      String currentSection = "";
+      while ((line = reader.readLine()) != null) {
+        if (line.startsWith("Content-Type: application/x-Mascot")) {
+          int nameIdx = line.indexOf("name=\"");
+          if (nameIdx != -1) {
+            currentSection = line.substring(nameIdx + 6, line.indexOf("\"", nameIdx + 6));
+          } else {
+            currentSection = "";
+          }
+          if ("summary".equals(currentSection) || "peptides".equals(currentSection)) {
+            // We have read parameters and header; no need to parse further
+            break;
+          }
+        } else if ("parameters".equals(currentSection)) {
+          int eqIdx = line.indexOf('=');
+          if (eqIdx != -1) {
+            String key = line.substring(0, eqIdx).trim();
+            String val = line.substring(eqIdx + 1).trim();
+            params.put(key, val);
+          }
+        } else if ("header".equals(currentSection)) {
+          int eqIdx = line.indexOf('=');
+          if (eqIdx != -1) {
+            String key = line.substring(0, eqIdx).trim();
+            String val = line.substring(eqIdx + 1).trim();
+            header.put(key, val);
+          }
+        }
+      }
+    }
+
+    // Job ID
+    String baseName = FilenameUtils.getBaseName(datFile.getName());
+    String jobId = baseName.startsWith("F") || baseName.startsWith("f") ? baseName.substring(1) : baseName;
+    try {
+      jobId = String.valueOf(Long.parseLong(jobId));
+    } catch (NumberFormatException ignored) {}
+
+    // Process ID
+    String pid = (processId != null) ? processId : "0";
+
+    // Databases
+    List<String> dbs = new ArrayList<>();
+    if (params.containsKey("DB") && StringUtils.isNotEmpty(params.get("DB"))) {
+      dbs.add(params.get("DB"));
+    }
+    int dbIdx = 2;
+    while (params.containsKey("DB" + dbIdx)) {
+      String nextDb = params.get("DB" + dbIdx);
+      if (StringUtils.isNotEmpty(nextDb)) {
+        dbs.add(nextDb);
+      }
+      dbIdx++;
+    }
+    String dbNames = String.join(",", dbs);
+
+    // User
+    String user = params.getOrDefault("USERNAME", "");
+
+    // User mail
+    String userMail = params.getOrDefault("USEREMAIL", "");
+
+    // Title / Com
+    String title = params.getOrDefault("COM", "");
+
+    // Date & Time
+    long epochSec = 0;
+    if (header.containsKey("date")) {
+      try {
+        epochSec = Long.parseLong(header.get("date"));
+      } catch (NumberFormatException ignored) {}
+    }
+
+    int execTime = 0;
+    if (header.containsKey("exec_time")) {
+      try {
+        execTime = Integer.parseInt(header.get("exec_time"));
+      } catch (NumberFormatException ignored) {}
+    }
+
+    ZonedDateTime zdt = (epochSec > 0) ? ZonedDateTime.ofInstant(Instant.ofEpochSecond(epochSec), ZoneId.systemDefault()) : ZonedDateTime.now();
+    DateTimeFormatter dirDateFormat = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.ENGLISH);
+    String dateDir = zdt.format(dirDateFormat);
+
+    String datPath = "../data/" + dateDir + "/" + datFile.getName();
+
+    DateTimeFormatter logDateFormat = DateTimeFormatter.ofPattern("EEE MMM ppd HH:mm:ss yyyy", Locale.ENGLISH);
+    String startTimeStr = zdt.minusSeconds(execTime).format(logDateFormat);
+
+    String durationStr = String.format("%3d", execTime);
+    String stat = (status != null) ? status : "User read res ";
+    String pr = "  0";
+    String type = params.getOrDefault("SEARCH", "MIS");
+    String cle = params.getOrDefault("CLE", "");
+    String enzyme = (StringUtils.isNotEmpty(cle) && !"None".equalsIgnoreCase(cle)) ? "Yes" : "No";
+    String ip = (ipAddress != null) ? ipAddress : "";
+    String userId = params.getOrDefault("USERID", "0");
+    String rawFile = params.getOrDefault("FILE", "");
+    if (StringUtils.isEmpty(rawFile)) {
+      String distiller = params.getOrDefault("_DISTILLER_RAWFILE", "");
+      if (distiller.startsWith("{1}")) {
+        rawFile = distiller.substring(3);
+      } else {
+        rawFile = distiller;
+      }
+    }
+
+    return String.join("\t",
+        jobId,
+        pid,
+        dbNames,
+        user,
+        userMail,
+        title,
+        datPath,
+        startTimeStr,
+        durationStr,
+        stat,
+        pr,
+        type,
+        enzyme,
+        ip,
+        userId,
+        rawFile
+    );
+  }
+
+  public static void appendSearchesLogEntry(File datFile, File searchesLogFile) throws IOException {
+    appendSearchesLogEntry(datFile, searchesLogFile, null, null, null);
+  }
+
+  public static void appendSearchesLogEntry(File datFile, File searchesLogFile, String processId, String ipAddress, String status) throws IOException {
+    String entry = createSearchesLogEntry(datFile, processId, ipAddress, status);
+    try (FileWriter fw = new FileWriter(searchesLogFile, true);
+         BufferedWriter bw = new BufferedWriter(fw);
+         PrintWriter out = new PrintWriter(bw)) {
+      out.println(entry);
+    }
   }
 }

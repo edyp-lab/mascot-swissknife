@@ -12,6 +12,7 @@ public class CommandArguments {
 
   public final static String DUPLICATE_REPLACE_COMMAND= "replace_duplicates";
   public final static String EXTRACT_TAXO_COMMAND= "extract_taxo";
+    public final static String CREATE_LOG_ENTRY_COMMAND= "create_log_entry";
 
 
   @Parameters(commandNames =  {DB_USAGE_COMMAND}, commandDescription = "get information (last date...) on the usage of fasta db", separators = "=")
@@ -77,6 +78,30 @@ public class CommandArguments {
     public String outputFile;
     @Parameter(names = {"-t"}, description = "taxonomy mnemonic to extract from 'input' fasta file.", required = true)
     public String taxoMnemo;
+
+    @Parameter(names = {"-h", "--help"}, help = true)
+    public boolean help;
+  }
+
+  @Parameters(commandNames = {CREATE_LOG_ENTRY_COMMAND}, commandDescription = "Create an entry in searches.log corresponding to a mascot result (.dat) file", separators = "=")
+  public static class CreateSearchesEntryCommand {
+    @Parameter(names = {"-i", "-d", "-dat"}, description = "path to the mascot dat result file to process.", required = true, order = 0)
+    public String inputFile;
+
+    @Parameter(names = {"-s", "-log"}, description = "path to the mascot searches log file to append entry to. If not specified, standard output will be used", required = false, order = 1)
+    public String searchesLogPath;
+
+    @Parameter(names = {"-o"}, description = "tsv file path to save result to. If not specified and -s is specified, entry is appended to searches.log; otherwise standard output will be used", required = false, order = 2)
+    public String outputFile;
+
+    @Parameter(names = {"-p", "-pid"}, description = "process id (optional)", required = false)
+    public String processId;
+
+    @Parameter(names = {"-ip"}, description = "IP address (optional)", required = false)
+    public String ipAddress;
+
+    @Parameter(names = {"--status"}, description = "search status (optional)", required = false)
+    public String status;
 
     @Parameter(names = {"-h", "--help"}, help = true)
     public boolean help;

@@ -161,6 +161,7 @@ public class FastaUtil {
     CommandArguments.FastaReplaceDuplicateCommand fastaReplaceDupCommand = new CommandArguments.FastaReplaceDuplicateCommand();
     CommandArguments.FastaExtractTaxoCommand fastaExtractTaxoCommand = new CommandArguments.FastaExtractTaxoCommand();
     CommandArguments.FastaRemoveEmptyCommand fastaRemoveEmptyCommand = new CommandArguments.FastaRemoveEmptyCommand();
+    CommandArguments.CreateSearchesEntryCommand createSearchesEntryCommand = new CommandArguments.CreateSearchesEntryCommand();
 
     jCmd.addCommand(fastaDBUsageCommand);
     jCmd.addCommand(fastaShortenCommand);
@@ -168,6 +169,7 @@ public class FastaUtil {
     jCmd.addCommand(fastaReplaceDupCommand);
     jCmd.addCommand(fastaExtractTaxoCommand);
     jCmd.addCommand(fastaRemoveEmptyCommand);
+    jCmd.addCommand(createSearchesEntryCommand);
 
     try {
       String parsedCmd = parseCommand(args);
@@ -269,6 +271,54 @@ public class FastaUtil {
           String outFileName =fastaExtractTaxoCommand.outputFile;
           File fOut = (StringUtils.isNotEmpty(outFileName)) ? new File(fIn.getParentFile(), outFileName) : createFileWithSuffix(fIn,fastaExtractTaxoCommand.taxoMnemo );
           FastaTaxoUtil.extractTaxonomy(fIn,fOut,fastaExtractTaxoCommand.taxoMnemo);
+          break;
+        }
+
+        case CommandArguments.CREATE_LOG_ENTRY_COMMAND: {
+          if (createSearchesEntryCommand.help) {
+            jCmd.usage();
+            System.exit(0);
+          }
+          File fIn = new File(createSearchesEntryCommand.inputFile);
+          if (!fIn.exists()) {
+            logger.error("Can't find specified file " + fIn.getAbsolutePath());
+            jCmd.usage();
+            System.exit(1);
+          }
+
+          String entry = DBUsageLog.createSearchesLogEntry(
+              fIn,
+              createSearchesEntryCommand.processId,
+              createSearchesEntryCommand.ipAddress,
+              createSearchesEntryCommand.status
+          );
+
+          if (StringUtils.isNotEmpty(createSearchesEntryCommand.searchesLogPath)) {
+            File searchesFile = new File(createSearchesEntryCommand.searchesLogPath);
+            DBUsageLog.appendSearchesLogEntry(
+                fIn,
+                searchesFile,
+                createSearchesEntryCommand.processId,
+                createSearchesEntryCommand.ipAddress,
+                createSearchesEntryCommand.status
+            );
+            logger.info("Appended entry to " + searchesFile.getAbsolutePath());
+          }
+
+          if (StringUtils.isNotEmpty(createSearchesEntryCommand.outputFile)) {
+            File outFile = new File(createSearchesEntryCommand.outputFile);
+            try (FileWriter fw = new FileWriter(outFile, true);
+                 BufferedWriter bw = new BufferedWriter(fw);
+                 PrintWriter out = new PrintWriter(bw)) {
+              out.println(entry);
+            }
+            logger.info("Written entry to " + outFile.getAbsolutePath());
+          }
+
+          if (StringUtils.isEmpty(createSearchesEntryCommand.searchesLogPath) && StringUtils.isEmpty(createSearchesEntryCommand.outputFile)) {
+            System.out.println(entry);
+          }
+          break;
         }
       }
     } catch(Exception e) {

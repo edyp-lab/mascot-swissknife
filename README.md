@@ -48,3 +48,9 @@ run.bat db_usage -db "Sp_Trembl" -s "c:\mascot\log\searches.log"
 
 Where -db is the name of the bank to get information for. If not specified all bank will be considered.
 To get bank status, the -m option should be specified to indicate path to mascot.dat file 
+
+- To **Create** an entry in searches.log corresponding to a mascot result (.dat) file:
+```
+run.bat create_log_entry -i "c:\mascot\data\20220913\F163102.dat" -s "c:\mascot\log\searches.log"
+```
+Where `-i` is the path to the Mascot `.dat` result file and `-s` (optional) is the path to the `searches.log` file to append the entry to. If `-s` is not specified, the formatted entry will be printed to standard output.
